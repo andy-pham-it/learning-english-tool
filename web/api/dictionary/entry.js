@@ -15,7 +15,10 @@ export default async function handler(req, res) {
     if (!word) return nodeJson(res, 400, { error: 'word required' });
     const doc = await col.findOne({ uid: user.uid, word });
     if (!doc) return nodeJson(res, 404, { error: 'Not found' });
-    const { _id, uid, word: w, ...rest } = doc;
+    if (doc.result && typeof doc.result === 'object') {
+      return nodeJson(res, 200, doc.result);
+    }
+    const { _id, uid: u, word: w, ...rest } = doc;
     return nodeJson(res, 200, rest);
   }
 

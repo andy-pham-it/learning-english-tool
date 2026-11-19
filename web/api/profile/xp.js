@@ -18,7 +18,7 @@ export default async function handler(req, res) {
   const user = await authenticate(req);
   if (!user) return nodeJson(res, 401, { error: 'Unauthorized' });
   const amount = Number((req.body || {}).amount);
-  if (!Number.isFinite(amount)) return nodeJson(res, 400, { error: 'amount must be a number' });
+  if (!Number.isFinite(amount) || amount <= 0) return nodeJson(res, 400, { error: 'amount must be a positive number' });
 
   const db = await getDb();
   const col = db.collection('users');

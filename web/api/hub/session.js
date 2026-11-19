@@ -11,14 +11,12 @@ function allowedOrigins() {
 function requestOrigin(req) {
   const raw =
     (typeof req.headers?.get === 'function' ? req.headers.get('origin') : null) ||
-    req.headers?.origin ||
-    (typeof req.headers?.get === 'function' ? req.headers.get('referer') : null) ||
-    req.headers?.referer;
+    req.headers?.origin;
   if (!raw) return null;
   try {
     return new URL(raw).origin;
   } catch {
-    return raw;
+    return null;
   }
 }
 
@@ -48,9 +46,9 @@ export default async function handler(req, res) {
   }
   const body = req.body || {};
   const uid = typeof body.uid === 'string' ? body.uid.trim() : '';
-  if (!uid) {
+  if (!uid || uid.length > 128 || !/^[A-Za-z0-9_\-:.@]+$/.test(uid)) {
     return nodeJson(res, 400, { error: 'uid is required' });
   }
-  const token = issueHubToken({ uid, origin, email: body.email, name: body.name, image: body.image });
+  const token = issueHubToken({ uid, origin });
   return nodeJson(res, 200, { token, expiresIn: 3600 });
 }

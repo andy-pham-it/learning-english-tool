@@ -36,7 +36,8 @@ export default async function handler(req, res) {
     const body = req.body || {};
     const progress = body.progress;
     if (!progress || typeof progress !== 'object') return nodeJson(res, 400, { error: 'progress required' });
-    const doc = { _id: user.uid, ...progress, uid: user.uid, updatedAt: new Date() };
+    const { _id, uid, updatedAt, ...safe } = progress;
+    const doc = { _id: user.uid, ...safe, uid: user.uid, updatedAt: new Date() };
     await col.replaceOne({ _id: user.uid }, doc, { upsert: true });
     return nodeJson(res, 200, { ok: true });
   }

@@ -4,7 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { HubAuthService } from '../../auth/hub-auth.service';
 import { HubApiTokenService } from '../../../core/services/hub-api-token.service';
 import { UserProfileService } from '../../../core/services/user-profile.service';
-import { PhraseProgress, ReviewRating } from '../models/phrase.model';
+import { PhraseChunk, PhraseProgress, ReviewRating } from '../models/phrase.model';
 import { initialReview, nextState, startOfDay } from './sm2.util';
 import { buildAuthHeaders } from '../../../core/services/firebase-token';
 import { Auth } from '@angular/fire/auth';
@@ -212,7 +212,7 @@ export class PhraseProgressService {
     await this.write(p);
   }
 
-  getCoverage(chunks: any[]): Record<string, { learned: number; total: number }> {
+  getCoverage(chunks: PhraseChunk[]): Record<string, { learned: number; total: number }> {
     const p = this.progress();
     const out: Record<string, { learned: number; total: number }> = {};
     for (const c of chunks) {

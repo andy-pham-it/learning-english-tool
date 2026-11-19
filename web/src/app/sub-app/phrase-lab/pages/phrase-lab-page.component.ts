@@ -25,7 +25,7 @@ import { SpeakingChainComponent } from '../components/speaking-chain.component';
         <span class="rounded-full px-3 py-1 text-xs font-medium"
           [class.bg-emerald-100]="progress.authed()" [class.text-emerald-700]="progress.authed()"
           [class.bg-slate-200]="!progress.authed()" [class.text-slate-600]="!progress.authed()">
-          {{ progress.authed() ? 'Đồng bộ Firestore' : 'Lưu local' }}
+          {{ progress.authed() ? 'Đồng bộ Cloud' : 'Lưu local' }}
         </span>
       </header>
 

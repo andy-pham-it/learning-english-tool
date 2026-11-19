@@ -49,6 +49,7 @@ export async function verifyHubToken(token) {
     if (payload.iss !== ISSUER || payload.aud !== AUDIENCE) return null;
     const now = Math.floor(Date.now() / 1000);
     if (typeof payload.exp !== 'number' || payload.exp < now) return null;
+    if (typeof payload.iat === 'number' && payload.iat > now + 60) return null;
     return { uid: payload.uid, origin: payload.origin };
   } catch {
     return null;
