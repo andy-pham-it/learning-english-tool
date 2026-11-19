@@ -1,30 +1,28 @@
-import { cert, initializeApp } from 'firebase-admin/app';
-import { getFirestore } from 'firebase-admin/firestore';
+import { MongoClient } from 'mongodb';
 import { SEED_CHUNKS, SEED_TEMPLATES } from './seed-data/phrase-seed.data';
 
-const credentialPath = process.env['GOOGLE_APPLICATION_CREDENTIALS'];
-if (!credentialPath) {
-  console.error('Missing GOOGLE_APPLICATION_CREDENTIALS (path to service-account JSON).');
+const uri = process.env['MONGODB_URI'];
+if (!uri) {
+  console.error('Missing MONGODB_URI.');
   process.exit(1);
 }
-
-initializeApp({ credential: cert(credentialPath) });
-const db = getFirestore();
+const dbName = process.env['MONGODB_DB'] || 'proenglish';
 
 async function seed<T extends { id: string }>(collectionName: string, docs: T[]): Promise<void> {
-  const col = db.collection(collectionName);
-  const batch = db.batch();
-  for (const doc of docs) {
-    batch.set(col.doc(doc.id), doc);
+  const client = new MongoClient(uri as string);
+  await client.connect();
+  const col = client.db(dbName).collection(collectionName);
+  for (const d of docs) {
+    await col.replaceOne({ _id: d.id }, { ...d, _id: d.id }, { upsert: true });
   }
-  await batch.commit();
   console.log(`Seeded ${docs.length} docs into ${collectionName}`);
+  await client.close();
 }
 
 async function main(): Promise<void> {
-  await seed('phrase_chunks', SEED_CHUNKS);
-  await seed('phrase_templates', SEED_TEMPLATES);
-  console.log('Done. Deploy firestore.rules before testing reads.');
+  await seed('phrase_chunks', SEED_CHUNKS as unknown as Array<{ id: string }>);
+  await seed('phrase_templates', SEED_TEMPLATES as unknown as Array<{ id: string }>);
+  console.log('Done.');
 }
 
 main().catch((err) => {
