@@ -1,9 +1,13 @@
 import { Injectable, Optional, Signal, signal } from '@angular/core';
-import { Firestore, doc, getDoc, setDoc } from '@angular/fire/firestore/lite';
+import { HttpClient } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
 import { HubAuthService } from '../../auth/hub-auth.service';
+import { HubApiTokenService } from '../../../core/services/hub-api-token.service';
 import { UserProfileService } from '../../../core/services/user-profile.service';
-import { PhraseChunk, PhraseProgress, ReviewRating } from '../models/phrase.model';
+import { PhraseProgress, ReviewRating } from '../models/phrase.model';
 import { initialReview, nextState, startOfDay } from './sm2.util';
+import { buildAuthHeaders } from '../../../core/services/firebase-token';
+import { Auth } from '@angular/fire/auth';
 
 const LOCAL_KEY = 'phrase_lab_progress';
 
@@ -13,30 +17,15 @@ export class PhraseProgressService {
   readonly uid = signal<string | null>(null);
   readonly progress = signal<PhraseProgress | null>(null);
 
-  /**
-   * Instance-level indirection over `@angular/fire/firestore/lite`.
-   *
-   * The lite module re-exports `doc`, `getDoc`, and `setDoc` as
-   * non-configurable getters, so `spyOn(lite, ...)` fails in the
-   * Karma/webpack build (verified by PhraseContentService). Storing the
-   * functions on the instance lets unit tests substitute them with
-   * jasmine spies.
-   */
-  docFn: typeof doc;
-  getDocFn: typeof getDoc;
-  setDocFn: typeof setDoc;
-
   private hubUserId: string | null = null;
 
   constructor(
-    private firestore: Firestore,
+    private http: HttpClient,
     private hubAuth: HubAuthService,
+    private hubApiToken: HubApiTokenService,
     @Optional() private userProfile: UserProfileService | null,
-  ) {
-    this.docFn = doc;
-    this.getDocFn = getDoc;
-    this.setDocFn = setDoc;
-  }
+    @Optional() private auth: Auth | null,
+  ) {}
 
   async init(): Promise<void> {
     const user = await this.hubAuth.requestUserInfo();
@@ -64,12 +53,28 @@ export class PhraseProgressService {
     return p;
   }
 
+  private async authedHeaders(): Promise<Record<string, string>> {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (this.hubUserId) {
+      const user = await this.hubAuth.requestUserInfo();
+      if (user) {
+        const token = await this.hubApiToken.getToken(user);
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+      }
+    } else if (this.auth) {
+      const h = await buildAuthHeaders(this.auth);
+      Object.assign(headers, h);
+    }
+    return headers;
+  }
+
   private async read(): Promise<PhraseProgress> {
     if (this.hubUserId) {
-      const snap = await this.getDocFn(this.docFn(this.firestore, 'phrase_progress', this.hubUserId));
+      const headers = await this.authedHeaders();
+      const res = await firstValueFrom(this.http.get<{ progress: PhraseProgress }>(`/api/phrase-progress`, { headers }));
       let p: PhraseProgress;
-      if (snap.exists()) {
-        p = this.normalize(snap.data() as PhraseProgress);
+      if (res?.progress) {
+        p = this.normalize(res.progress as PhraseProgress);
       } else {
         p = this.emptyProgress();
         await this.write(p);
@@ -89,7 +94,8 @@ export class PhraseProgressService {
 
   private async write(p: PhraseProgress): Promise<void> {
     if (this.hubUserId) {
-      await this.setDocFn(this.docFn(this.firestore, 'phrase_progress', this.hubUserId), p);
+      const headers = await this.authedHeaders();
+      await firstValueFrom(this.http.put('/api/phrase-progress', { progress: p }, { headers }));
     } else {
       localStorage.setItem(LOCAL_KEY, JSON.stringify(p));
     }
@@ -206,7 +212,7 @@ export class PhraseProgressService {
     await this.write(p);
   }
 
-  getCoverage(chunks: PhraseChunk[]): Record<string, { learned: number; total: number }> {
+  getCoverage(chunks: any[]): Record<string, { learned: number; total: number }> {
     const p = this.progress();
     const out: Record<string, { learned: number; total: number }> = {};
     for (const c of chunks) {
