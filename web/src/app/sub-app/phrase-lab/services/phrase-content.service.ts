@@ -1,5 +1,6 @@
 import { Injectable, Signal, computed, signal } from '@angular/core';
-import { Firestore, collection, getDocs } from '@angular/fire/firestore/lite';
+import { HttpClient } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
 import { PhraseChunk, PhraseTemplate } from '../models/phrase.model';
 
 const CHUNKS_KEY = 'phrase_lab_chunks';
@@ -25,24 +26,7 @@ export class PhraseContentService {
     [...new Set(this.chunks().map((c) => c.level))].sort()
   );
 
-  /**
-   * Instance-level indirection over `@angular/fire/firestore/lite`.
-   *
-   * The lite module re-exports `getDocs` and `collection` as non-configurable
-   * getters, so `spyOn(lite, ...)` and `Object.defineProperty(lite, ...)`
-   * both fail in the Karma/webpack build. Worse, AngularFire's wrappers throw
-   * "AngularFireModule has not been provided" the moment they run outside an
-   * AngularFire app, so we have to replace BOTH before the real firestore
-   * path is even evaluated. Storing the functions on the instance lets unit
-   * tests substitute them with jasmine spies.
-   */
-  collection: typeof collection;
-  getDocs: typeof getDocs;
-
-  constructor(private firestore: Firestore) {
-    this.collection = collection;
-    this.getDocs = getDocs;
-  }
+  constructor(private http: HttpClient) {}
 
   async loadAll(): Promise<void> {
     this.loading.set(true);
@@ -63,6 +47,18 @@ export class PhraseContentService {
     }
   }
 
+  private urlFor(name: string): string {
+    if (name === 'phrase_chunks') return '/api/phrase-chunks';
+    if (name === 'phrase_templates') return '/api/phrase-templates';
+    return `/api/${name}`;
+  }
+
+  private extract<T>(name: string, res: any): T[] {
+    if (name === 'phrase_chunks') return (res?.chunks ?? []) as T[];
+    if (name === 'phrase_templates') return (res?.templates ?? []) as T[];
+    return (Array.isArray(res) ? res : (res?.data ?? [])) as T[];
+  }
+
   private async loadCollection<T>(
     name: string,
     key: string,
@@ -77,8 +73,8 @@ export class PhraseContentService {
       return freshCache;
     }
     try {
-      const snap = await this.getDocs(this.collection(this.firestore, name));
-      const data = snap.docs.map((d) => d.data() as T);
+      const res = await firstValueFrom(this.http.get<any>(this.urlFor(name)));
+      const data = this.extract<T>(name, res);
       localStorage.setItem(key, JSON.stringify(data));
       localStorage.setItem(tsKey, String(Date.now()));
       this.offline.set(false);
