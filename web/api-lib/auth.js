@@ -1,7 +1,13 @@
 // Firebase ID-token verification for Vercel serverless functions.
-// Works on both Node.js and Edge runtimes (pure WebCrypto via jose).
-import { importX509, jwtVerify } from 'jose';
+// jose is ESM-only, so it is loaded via dynamic import: Vercel compiles
+// Node functions to CommonJS, where a static import becomes a failing require().
 import { verifyHubToken } from './hub-jwt.js';
+
+let joseModule = null;
+async function loadJose() {
+  if (!joseModule) joseModule = await import('jose');
+  return joseModule;
+}
 
 const FIREBASE_PROJECT_ID = process.env.FIREBASE_PROJECT_ID || 'learning-english-tool';
 
@@ -29,6 +35,7 @@ async function getKey(header) {
   }
   const pem = certsCache[header.kid];
   if (!pem) throw new Error('Unknown Firebase signing key');
+  const { importX509 } = await loadJose();
   return importX509(pem, 'RS256');
 }
 
@@ -40,6 +47,7 @@ async function refreshCertsIfStale() {
 
 export async function verifyFirebaseToken(idToken) {
   await refreshCertsIfStale();
+  const { jwtVerify } = await loadJose();
   const { payload } = await jwtVerify(idToken, getKey, {
     issuer: `https://securetoken.google.com/${FIREBASE_PROJECT_ID}`,
     audience: FIREBASE_PROJECT_ID,
