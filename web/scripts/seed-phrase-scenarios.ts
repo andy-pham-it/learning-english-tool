@@ -32,9 +32,9 @@ async function main(): Promise<void> {
   const db = client.db(dbName);
   const col = db.collection('phrase_scenarios');
   for (const s of SEED_SCENARIOS) {
-    await col.replaceOne({ _id: s.id }, { ...s, _id: s.id }, { upsert: true });
+    await col.replaceOne({ _id: s.id } as any, { ...s, _id: s.id } as any, { upsert: true });
   }
-  await col.replaceOne({ _id: 'meta' }, { _id: 'meta', version: Date.now() }, { upsert: true });
+  await col.replaceOne({ _id: 'meta' } as any, { _id: 'meta', version: Date.now() } as any, { upsert: true });
   console.log(`Done. Seeded ${SEED_SCENARIOS.length} scenarios + meta version.`);
   await client.close();
 }

@@ -1,6 +1,5 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Firestore, doc, getDoc, setDoc, collection, query, orderBy, limit, getDocs, serverTimestamp } from '@angular/fire/firestore/lite';
 import { Auth } from '@angular/fire/auth';
 import { firstValueFrom } from 'rxjs';
 import { buildAuthHeaders } from './firebase-token';
@@ -36,7 +35,6 @@ export interface DictionaryResult {
 })
 export class DictionaryService {
   private http = inject(HttpClient);
-  private firestore = inject(Firestore);
   private auth = inject(Auth);
   private readonly apiUrl = '/api/dictionary';
 
@@ -44,40 +42,34 @@ export class DictionaryService {
     const normalizedWord = word.trim().toLowerCase();
     const user = this.auth.currentUser;
 
-    // 1. Check user-scoped Firestore cache
+    // 1. Check per-user Mongo cache
     if (user) {
-      const docRef = doc(this.firestore, `users/${user.uid}/dictionary`, normalizedWord);
+      const headers = await buildAuthHeaders(this.auth);
       try {
-        const docSnap = await getDoc(docRef);
-        if (docSnap.exists()) {
-          console.log(`[DictionaryService] Cache hit for "${normalizedWord}"`);
-          return docSnap.data() as DictionaryResult;
+        const cached = await firstValueFrom(
+          this.http.get<DictionaryResult>(`/api/dictionary/entry?word=${encodeURIComponent(normalizedWord)}`, { headers })
+        );
+        if (cached && !cached.error) {
+          return cached;
         }
-      } catch (err) {
-        console.error('[DictionaryService] Error fetching from Firestore:', err);
+      } catch {
+        // miss
       }
     }
 
-    console.log(`[DictionaryService] Cache miss for "${normalizedWord}", calling API...`);
-    // 2. Not found or error, call API
+    // 2. Call API (Gemini proxy)
     try {
       const headers = await buildAuthHeaders(this.auth);
       const result = await firstValueFrom(
         this.http.post<DictionaryResult>(this.apiUrl, { word: normalizedWord }, { headers })
       );
 
-      // 3. Save to DB
+      // 3. Save to Mongo cache
       if (!result.error && user) {
-        try {
-          const docRef = doc(this.firestore, `users/${user.uid}/dictionary`, normalizedWord);
-          await setDoc(docRef, {
-            ...result,
-            timestamp: serverTimestamp()
-          });
-          console.log(`[DictionaryService] Saved "${normalizedWord}" to Firestore`);
-        } catch (dbErr) {
-          console.error('[DictionaryService] Error saving to Firestore:', dbErr);
-        }
+        const headers2 = await buildAuthHeaders(this.auth);
+        await firstValueFrom(
+          this.http.post('/api/dictionary/entry', { word: normalizedWord, result }, { headers: headers2 })
+        ).catch(() => undefined);
       }
       return result;
     } catch (apiErr) {
@@ -89,12 +81,12 @@ export class DictionaryService {
   async getSavedWords(limitCount: number = 50): Promise<any[]> {
     const user = this.auth.currentUser;
     if (!user) return [];
+    const headers = await buildAuthHeaders(this.auth);
     try {
-      const dictCol = collection(this.firestore, `users/${user.uid}/dictionary`);
-      // We'll fetch more to allow sorting in-memory for better performance
-      const q = query(dictCol, orderBy('timestamp', 'desc'), limit(limitCount));
-      const snap = await getDocs(q);
-      return snap.docs.map(d => d.data());
+      const res = await firstValueFrom(
+        this.http.get<{ words: any[] }>(`/api/dictionary/saved?limit=${limitCount}`, { headers })
+      );
+      return res?.words ?? [];
     } catch (err) {
       console.error('[DictionaryService] Error fetching saved words:', err);
       return [];
@@ -104,11 +96,12 @@ export class DictionaryService {
   async getPersonalWords(): Promise<string[]> {
     const user = this.auth.currentUser;
     if (!user) return [];
-    
+    const headers = await buildAuthHeaders(this.auth);
     try {
-      const personalCol = collection(this.firestore, `users/${user.uid}/vocabulary`);
-      const snap = await getDocs(personalCol);
-      return snap.docs.map(d => d.id.toLowerCase());
+      const res = await firstValueFrom(
+        this.http.get<{ words: string[] }>('/api/dictionary/personal', { headers })
+      );
+      return (res?.words ?? []).map((w) => String(w).toLowerCase());
     } catch (err) {
       console.error('[DictionaryService] Error fetching personal words:', err);
       return [];
@@ -118,48 +111,15 @@ export class DictionaryService {
   async addToPersonal(word: string): Promise<void> {
     const user = this.auth.currentUser;
     if (!user) return;
-
     const normalizedWord = word.trim().toLowerCase();
-    const docRef = doc(this.firestore, `users/${user.uid}/vocabulary`, normalizedWord);
-    await setDoc(docRef, {
-      word: normalizedWord,
-      timestamp: serverTimestamp()
-    });
+    const headers = await buildAuthHeaders(this.auth);
+    await firstValueFrom(
+      this.http.post('/api/dictionary/personal', { word: normalizedWord }, { headers })
+    ).catch(() => undefined);
   }
 
   async migrateOldHistory(): Promise<void> {
-    const user = this.auth.currentUser;
-    if (!user) {
-      console.error('You must be logged in to migrate data.');
-      return;
-    }
-
-    console.log(`[Migration] Starting migration for user: ${user.uid}`);
-    try {
-      const historyCol = collection(this.firestore, `users/${user.uid}/history`);
-      const snap = await getDocs(historyCol);
-      console.log(`[Migration] Found ${snap.size} old words to migrate.`);
-      
-      let count = 0;
-      for (const d of snap.docs) {
-        const data = d.data();
-        const word = d.id;
-        const docRef = doc(this.firestore, `users/${user.uid}/dictionary`, word);
-        
-        if (data['result']) {
-          await setDoc(docRef, {
-            ...data['result'],
-            timestamp: data['timestamp'] || serverTimestamp()
-          }, { merge: true });
-          count++;
-          console.log(`[Migration] Migrated: ${word}`);
-        }
-      }
-      console.log(`[Migration] Successfully migrated ${count} words.`);
-      alert(`Đã chuyển đổi thành công ${count} từ cũ sang từ điển của bạn!`);
-    } catch (err) {
-      console.error('[Migration] Error during migration:', err);
-      alert('Có lỗi xảy ra khi chuyển đổi. Vui lòng xem console.');
-    }
+    // No-op after migration; kept for API compatibility.
+    console.log('[Migration] migrateOldHistory is no longer needed (Mongo backend).');
   }
 }

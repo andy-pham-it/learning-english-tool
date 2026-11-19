@@ -13,7 +13,7 @@ async function seed<T extends { id: string }>(collectionName: string, docs: T[])
   await client.connect();
   const col = client.db(dbName).collection(collectionName);
   for (const d of docs) {
-    await col.replaceOne({ _id: d.id }, { ...d, _id: d.id }, { upsert: true });
+    await col.replaceOne({ _id: d.id } as any, { ...d, _id: d.id } as any, { upsert: true });
   }
   console.log(`Seeded ${docs.length} docs into ${collectionName}`);
   await client.close();
