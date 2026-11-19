@@ -1,12 +1,17 @@
 import { Injectable, inject } from '@angular/core';
-import { Firestore, collection, getDocs } from '@angular/fire/firestore/lite';
+import { HttpClient } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
+import { HubAuthService } from '../auth/hub-auth.service';
+import { HubApiTokenService } from '../../core/services/hub-api-token.service';
 import { VocabItem } from './models';
 
 const LS_VOCAB_KEY = 'dictionary_vocabulary';
 
 @Injectable({ providedIn: 'root' })
 export class DictionaryStorageService {
-  private firestore = inject(Firestore);
+  private http = inject(HttpClient);
+  private hubAuth = inject(HubAuthService);
+  private hubApiToken = inject(HubApiTokenService);
 
   private _isAuthenticated = false;
 
@@ -15,31 +20,35 @@ export class DictionaryStorageService {
     console.log('[dictionary-sub-app] storage.setAuthState(', authed, ')');
   }
 
-  /**
-   * Vocabulary = all words in the shared `dictionary` collection
-   * (each doc is a cached definition, saved by DictionaryAiService on lookup).
-   * Falls back to localStorage when not authenticated via The Hub.
-   */
   async getVocabulary(): Promise<Record<string, VocabItem>> {
     if (this._isAuthenticated) {
       try {
-        const snap = await getDocs(collection(this.firestore, 'dictionary'));
-        const vocab: Record<string, VocabItem> = {};
-        snap.forEach((d) => {
-          const data = d.data();
-          const ts = data['timestamp'];
-          vocab[d.id] = {
-            note: '',
-            savedAt: ts ? Number(ts.toMillis()) : Date.now(),
-          };
-        });
-        console.log('[dictionary-sub-app] Firestore read OK —', snap.size, 'words from dictionary collection');
-        return vocab;
+        const user = await this.hubAuth.requestUserInfo();
+        if (user) {
+          const token = await this.hubApiToken.getToken(user);
+          const headers: Record<string, string> = {};
+          if (token) headers['Authorization'] = `Bearer ${token}`;
+          const res = (await firstValueFrom(
+            this.http.get<any>('/api/dictionary/cache', { headers })
+          )) as unknown as { entries: any[] };
+          const vocab: Record<string, VocabItem> = {};
+          for (const e of res?.entries ?? []) {
+            const word = String(e.word || e._id || '').toLowerCase();
+            if (!word) continue;
+            const ts = e.timestamp;
+            vocab[word] = {
+              note: '',
+              savedAt: ts ? new Date(ts).getTime() : Date.now(),
+            };
+          }
+          console.log('[dictionary-sub-app] Mongo read OK —', Object.keys(vocab).length, 'words');
+          return vocab;
+        }
       } catch (err) {
-        console.error('[dictionary-sub-app] Firestore read FAILED:', err);
+        console.error('[dictionary-sub-app] Mongo read FAILED:', err);
       }
     } else {
-      console.log('[dictionary-sub-app] not authenticated — skipping Firestore, using localStorage');
+      console.log('[dictionary-sub-app] not authenticated — skipping Mongo, using localStorage');
     }
     const local = this.loadLocal();
     console.log('[dictionary-sub-app] loaded', Object.keys(local).length, 'words from localStorage');
@@ -50,8 +59,8 @@ export class DictionaryStorageService {
     const normalized = word.trim().toLowerCase();
 
     if (this._isAuthenticated) {
-      // Definition is already written to dictionary/{word} by DictionaryAiService.
-      // Nothing extra to persist — just mirror into localStorage for offline fallback.
+      // Definition already written to dictionary_cache by migration/seed.
+      // Mirror into localStorage for offline fallback.
       const vocab = await this.getVocabulary();
       vocab[normalized] = { note, savedAt: Date.now() };
       this.saveLocal(vocab);
