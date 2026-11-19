@@ -1,6 +1,6 @@
-import { getDb } from '../lib/mongo.js';
-import { authenticate } from '../lib/auth.js';
-import { nodeJson } from '../lib/http.js';
+import { getDb } from '../../api-lib/mongo.js';
+import { authenticate } from '../../api-lib/auth.js';
+import { nodeJson } from '../../api-lib/http.js';
 
 const FIELD_MAP = { flashcard: 'flashcardsStudied', game: 'gamesPlayed', boss: 'bossWins', speaking: 'speakingSessions' };
 

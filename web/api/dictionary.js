@@ -1,7 +1,7 @@
-import { authenticate } from './lib/auth.js';
-import { checkRateLimit } from './lib/rate-limit.js';
-import { sanitizeWord } from './lib/validate.js';
-import { nodeJson } from './lib/http.js';
+import { authenticate } from '../api-lib/auth.js';
+import { checkRateLimit } from '../api-lib/rate-limit.js';
+import { sanitizeWord } from '../api-lib/validate.js';
+import { nodeJson } from '../api-lib/http.js';
 
 export const maxDuration = 60;
 

@@ -1,5 +1,5 @@
-import { issueHubToken } from '../lib/hub-jwt.js';
-import { nodeJson } from '../lib/http.js';
+import { issueHubToken } from '../../api-lib/hub-jwt.js';
+import { nodeJson } from '../../api-lib/http.js';
 
 function allowedOrigins() {
   return (process.env.ALLOWED_HUB_ORIGINS || '')

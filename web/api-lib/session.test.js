@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import handler from './session.js';
+import handler from '../api/hub/session.js';
 
 process.env.HUB_JWT_SECRET = 'test-secret-32-bytes-minimum-length!!';
 process.env.ALLOWED_HUB_ORIGINS = 'https://hub.example';

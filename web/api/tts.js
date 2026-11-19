@@ -1,7 +1,7 @@
-import { authenticate } from './lib/auth.js';
-import { checkRateLimit } from './lib/rate-limit.js';
-import { validateTts } from './lib/validate.js';
-import { edgeJson } from './lib/http.js';
+import { authenticate } from '../api-lib/auth.js';
+import { checkRateLimit } from '../api-lib/rate-limit.js';
+import { validateTts } from '../api-lib/validate.js';
+import { edgeJson } from '../api-lib/http.js';
 
 export default async function handler(req) {
   if (req.method !== 'POST') {

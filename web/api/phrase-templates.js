@@ -1,5 +1,5 @@
-import { getDb } from './lib/mongo.js';
-import { nodeJson } from './lib/http.js';
+import { getDb } from '../api-lib/mongo.js';
+import { nodeJson } from '../api-lib/http.js';
 
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
