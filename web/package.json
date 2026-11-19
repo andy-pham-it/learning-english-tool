@@ -28,6 +28,7 @@
     "highlight.js": "^11.9.0",
     "jose": "^6.2.8",
     "localforage": "^1.10.0",
+    "mongodb": "^7.9.0",
     "ngx-highlightjs": "^12.0.0",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0",
