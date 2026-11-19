@@ -208,11 +208,7 @@ export class DictionaryComponent {
     if (mode === 'alpha') {
       return list.sort((a, b) => (a.word || '').localeCompare(b.word || ''));
     } else if (mode === 'time') {
-      return list.sort((a, b) => {
-        const tA = a.timestamp?.seconds || 0;
-        const tB = b.timestamp?.seconds || 0;
-        return tB - tA;
-      });
+      return list.sort((a, b) => this.timestampMs(b) - this.timestampMs(a));
     } else if (mode === 'category') {
       return list.sort((a, b) => {
         const catA = a.entries?.[0]?.partOfSpeech || '';
@@ -222,6 +218,16 @@ export class DictionaryComponent {
     }
     return list;
   });
+
+  private timestampMs(item: any): number {
+    const ts = item?.timestamp;
+    if (ts == null) return 0;
+    if (typeof ts === 'number') return ts;
+    if (typeof ts === 'string') return new Date(ts).getTime() || 0;
+    if (typeof ts.toMillis === 'function') return ts.toMillis();
+    if (ts.seconds != null) return Number(ts.seconds) * 1000;
+    return 0;
+  }
 
   isSaved = computed(() => {
     const currentWord = this.result()?.word?.toLowerCase();
@@ -240,9 +246,21 @@ export class DictionaryComponent {
   }
 
   async loadHistory() {
-    // Increased limit for sidebar list
-    const items = await this.dictionaryService.getSavedWords(50);
-    this.history.set(items);
+    // Shared community definitions live in dictionary_cache; per-user saved
+    // definitions live in dictionary_entries. Show both, with the user's own
+    // copy winning on word collisions.
+    const [community, saved] = await Promise.all([
+      this.dictionaryService.getCommunityWords(),
+      this.dictionaryService.getSavedWords(50)
+    ]);
+    const merged = new Map<string, any>();
+    for (const item of community) {
+      if (item?.word) merged.set(String(item.word).toLowerCase(), item);
+    }
+    for (const item of saved) {
+      if (item?.word) merged.set(String(item.word).toLowerCase(), item);
+    }
+    this.history.set(Array.from(merged.values()));
   }
 
   selectHistoryItem(item: any) {

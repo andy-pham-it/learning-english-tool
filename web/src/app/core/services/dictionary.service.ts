@@ -78,6 +78,21 @@ export class DictionaryService {
     }
   }
 
+  async getCommunityWords(): Promise<any[]> {
+    const user = this.auth.currentUser;
+    if (!user) return [];
+    const headers = await buildAuthHeaders(this.auth);
+    try {
+      const res = await firstValueFrom(
+        this.http.get<{ entries: any[] }>('/api/dictionary/cache', { headers })
+      );
+      return res?.entries ?? [];
+    } catch (err) {
+      console.error('[DictionaryService] Error fetching community words:', err);
+      return [];
+    }
+  }
+
   async getSavedWords(limitCount: number = 50): Promise<any[]> {
     const user = this.auth.currentUser;
     if (!user) return [];
