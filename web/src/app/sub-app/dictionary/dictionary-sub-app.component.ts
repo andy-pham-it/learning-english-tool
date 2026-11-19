@@ -176,7 +176,7 @@ export class DictionarySubAppComponent implements OnInit, OnDestroy {
     } else {
       this.result.set(result);
       // Auto-save word to vocabulary on lookup
-      await this.storageService.saveWord(this.searchQuery.trim());
+      await this.storageService.saveWord(this.searchQuery.trim(), '', result);
       this.vocabulary.set(await this.storageService.getVocabulary());
     }
 

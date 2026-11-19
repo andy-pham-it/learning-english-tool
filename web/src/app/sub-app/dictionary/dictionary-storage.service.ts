@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { HubAuthService } from '../auth/hub-auth.service';
 import { HubApiTokenService } from '../../core/services/hub-api-token.service';
-import { VocabItem } from './models';
+import { DictionaryResult, VocabItem } from './models';
 
 const LS_VOCAB_KEY = 'dictionary_vocabulary';
 
@@ -55,11 +55,21 @@ export class DictionaryStorageService {
     return local;
   }
 
-  async saveWord(word: string, note = ''): Promise<void> {
+  async saveWord(word: string, note = '', result?: DictionaryResult): Promise<void> {
     const normalized = word.trim().toLowerCase();
 
     if (this._isAuthenticated) {
-      // Definition already written to dictionary_cache by migration/seed.
+      const user = await this.hubAuth.requestUserInfo();
+      if (user) {
+        const token = await this.hubApiToken.getToken(user);
+        const headers: Record<string, string> = {};
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+        if (result) {
+          await firstValueFrom(
+            this.http.post('/api/dictionary/cache', { word: normalized, result }, { headers })
+          ).catch((err) => console.error('[dictionary-sub-app] Mongo cache write FAILED:', err));
+        }
+      }
       // Mirror into localStorage for offline fallback.
       const vocab = await this.getVocabulary();
       vocab[normalized] = { note, savedAt: Date.now() };

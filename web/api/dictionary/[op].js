@@ -68,13 +68,32 @@ async function personal(req, res, user, db) {
 }
 
 async function cache(req, res, user, db) {
-  if (req.method !== 'GET') return nodeJson(res, 405, { error: 'Method Not Allowed' });
-  const docs = await db.collection('dictionary_cache').find({}).toArray();
-  const entries = docs.map((d) => {
-    const { _id, ...rest } = d;
-    return rest;
-  });
-  return nodeJson(res, 200, { entries });
+  const col = db.collection('dictionary_cache');
+
+  if (req.method === 'GET') {
+    const docs = await col.find({}).toArray();
+    const entries = docs.map((d) => {
+      const { _id, ...rest } = d;
+      return rest;
+    });
+    return nodeJson(res, 200, { entries });
+  }
+
+  if (req.method === 'POST') {
+    const body = req.body || {};
+    const word = String(body.word || '').trim().toLowerCase();
+    if (!word) return nodeJson(res, 400, { error: 'word required' });
+    const result = body.result !== undefined ? body.result : {};
+    const { _id, ...rest } = result;
+    await col.replaceOne(
+      { _id: word },
+      { _id: word, word, ...rest, timestamp: new Date() },
+      { upsert: true }
+    );
+    return nodeJson(res, 200, { ok: true });
+  }
+
+  return nodeJson(res, 405, { error: 'Method Not Allowed' });
 }
 
 const ROUTES = { entry, saved, personal, cache };
