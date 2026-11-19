@@ -1,6 +1,7 @@
 // Firebase ID-token verification for Vercel serverless functions.
 // Works on both Node.js and Edge runtimes (pure WebCrypto via jose).
 import { importX509, jwtVerify } from 'jose';
+import { verifyHubToken } from './hub-jwt.js';
 
 const FIREBASE_PROJECT_ID = process.env.FIREBASE_PROJECT_ID || 'learning-english-tool';
 
@@ -50,16 +51,21 @@ export async function verifyFirebaseToken(idToken) {
   return { uid: payload.sub };
 }
 
-// Returns { uid } for a valid Bearer token, otherwise null.
+// Returns { uid, source } for a valid Bearer token, otherwise null.
 export async function authenticate(req) {
   const header = req.headers.get?.('authorization') || req.headers['authorization'];
   if (!header || !header.startsWith('Bearer ')) return null;
   const token = header.slice('Bearer '.length).trim();
   if (!token) return null;
+  // 1. Try Firebase ID token.
   try {
-    return await verifyFirebaseToken(token);
+    const fb = await verifyFirebaseToken(token);
+    if (fb && fb.uid) return { uid: fb.uid, source: 'firebase' };
   } catch (err) {
-    console.error('[auth] Token verification failed:', err.message);
-    return null;
+    // fall through to Hub JWT
   }
+  // 2. Try Hub JWT.
+  const hub = await verifyHubToken(token);
+  if (hub && hub.uid) return { uid: hub.uid, source: 'hub' };
+  return null;
 }
