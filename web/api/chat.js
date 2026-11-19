@@ -3,8 +3,6 @@ import { checkRateLimit } from './lib/rate-limit.js';
 import { validateChatMessages } from './lib/validate.js';
 import { edgeJson } from './lib/http.js';
 
-export const config = { runtime: 'edge' };
-
 export default async function handler(req) {
   if (req.method !== 'POST') {
     return edgeJson(405, { error: 'Method Not Allowed' });
