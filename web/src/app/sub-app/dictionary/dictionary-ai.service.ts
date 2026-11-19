@@ -1,8 +1,9 @@
 import { Injectable, inject } from '@angular/core';
-import { Firestore, doc, getDoc, setDoc, serverTimestamp } from '@angular/fire/firestore/lite';
+import { HttpClient } from '@angular/common/http';
 import { Auth } from '@angular/fire/auth';
-import { DictionaryResult } from './models';
+import { firstValueFrom } from 'rxjs';
 import { buildAuthHeaders } from '../../core/services/firebase-token';
+import { DictionaryResult } from './models';
 
 const SYSTEM_PROMPT = `You are a professional English-Vietnamese dictionary AI.
 Given a word or phrase, return a strict JSON object with this exact structure:
@@ -41,10 +42,10 @@ Rules:
 
 @Injectable({ providedIn: 'root' })
 export class DictionaryAiService {
-  private firestore = inject(Firestore);
+  private http = inject(HttpClient);
   private auth = inject(Auth);
   private cache = new Map<string, { data: DictionaryResult; cachedAt: number }>();
-  private readonly CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
+  private readonly CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
   async lookupWord(word: string): Promise<DictionaryResult> {
     const cached = this.cache.get(word);
@@ -52,38 +53,36 @@ export class DictionaryAiService {
       return cached.data;
     }
 
-    // Check Firestore cache (per-user dictionary/{word} collection)
     const user = this.auth.currentUser;
+    const normalizedWord = word.trim().toLowerCase();
+
+    // Check Mongo cache (per-user)
     if (user) {
+      const headers = await buildAuthHeaders(this.auth);
       try {
-        const normalizedWord = word.trim().toLowerCase();
-        const docRef = doc(this.firestore, `users/${user.uid}/dictionary`, normalizedWord);
-        const docSnap = await getDoc(docRef);
-        if (docSnap.exists()) {
-          const firestoreData = docSnap.data() as DictionaryResult;
-          this.cache.set(word, { data: firestoreData, cachedAt: Date.now() });
-          return firestoreData;
+        const mongoCached = await firstValueFrom(
+          this.http.get<DictionaryResult>(`/api/dictionary/entry?word=${encodeURIComponent(normalizedWord)}`, { headers })
+        );
+        if (mongoCached && !mongoCached.error) {
+          this.cache.set(word, { data: mongoCached, cachedAt: Date.now() });
+          return mongoCached;
         }
-      } catch (err) {
-        console.error('[DictionaryAiService] Firestore read error:', err);
+      } catch {
+        // miss
       }
     }
 
-    // Call Vercel API
+    // Call Vercel API (Gemini)
     const result = await this.callApi(word);
 
-    // Cache result
     this.cache.set(word, { data: result, cachedAt: Date.now() });
 
-    // Save to Firestore
+    // Save to Mongo
     if (!result.error && user) {
-      try {
-        const normalizedWord = word.trim().toLowerCase();
-        const docRef = doc(this.firestore, `users/${user.uid}/dictionary`, normalizedWord);
-        await setDoc(docRef, { ...result, timestamp: serverTimestamp() });
-      } catch (err) {
-        console.error('[DictionaryAiService] Firestore write error:', err);
-      }
+      const headers = await buildAuthHeaders(this.auth);
+      await firstValueFrom(
+        this.http.post('/api/dictionary/entry', { word: normalizedWord, result }, { headers })
+      ).catch(() => undefined);
     }
 
     return result;
@@ -96,12 +95,10 @@ export class DictionaryAiService {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ word }),
       });
-
       if (!res.ok) {
         const errText = await res.text();
         return { word, entries: [], collocations: [], error: `API error: ${res.status} - ${errText}` };
       }
-
       return await res.json();
     } catch (err) {
       return { word, entries: [], collocations: [], error: 'Failed to look up word. Please try again.' };
