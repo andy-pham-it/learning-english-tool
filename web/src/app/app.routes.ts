@@ -17,6 +17,7 @@ export const routes: Routes = [
       { path: 'minigames', loadChildren: () => import('./features/minigames/minigames.routes').then(m => m.MINIGAME_ROUTES) },
       { path: 'bossfight', loadChildren: () => import('./features/bossfight/bossfight.routes').then(m => m.BOSSFIGHT_ROUTES) },
       { path: 'dictionary', loadComponent: () => import('./features/dictionary/dictionary.component').then(m => m.DictionaryComponent) },
+      { path: 'phrase-lab', loadComponent: () => import('./sub-app/phrase-lab/pages/phrase-lab-page.component').then(m => m.PhraseLabPageComponent) },
     ]
   },
 ];

@@ -38,7 +38,7 @@ import { UserProfileService, UserProfile } from '../../services/user-profile.ser
       </div>
 
       <!-- Navigation Tabs -->
-      <div class="flex justify-around items-center max-w-md mx-auto h-14 px-2">
+      <div class="relative flex justify-around items-center max-w-md mx-auto h-14 px-2">
         
         <a routerLink="/flashcards" routerLinkActive="text-indigo-600" 
            class="flex flex-col items-center justify-center flex-1 h-full text-slate-400 hover:text-indigo-500 transition-all">
@@ -58,11 +58,16 @@ import { UserProfileService, UserProfile } from '../../services/user-profile.ser
           <span class="text-[9px] font-bold tracking-wider uppercase">Dict</span>
         </a>
 
-        <a routerLink="/minigames" routerLinkActive="text-indigo-600" 
-           class="flex flex-col items-center justify-center flex-1 h-full text-slate-400 hover:text-indigo-500 transition-all">
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mb-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-          <span class="text-[9px] font-bold tracking-wider uppercase">Drills</span>
-        </a>
+        <button (click)="toggleMore()" [class.text-indigo-600]="moreActive"
+           class="flex flex-col items-center justify-center flex-1 h-full text-slate-400 hover:text-indigo-500 transition-all cursor-pointer">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mb-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" /></svg>
+          <span class="text-[9px] font-bold tracking-wider uppercase">Khác</span>
+        </button>
+
+        <div *ngIf="moreOpen" class="absolute bottom-14 right-2 w-44 rounded-2xl bg-white/95 backdrop-blur-xl border border-slate-200 shadow-xl p-2 z-50">
+          <a routerLink="/phrase-lab" (click)="moreOpen = false" class="block px-3 py-2 rounded-xl text-sm font-semibold text-slate-700 hover:bg-indigo-50 hover:text-indigo-600">Phrases</a>
+          <a routerLink="/minigames" (click)="moreOpen = false" class="block px-3 py-2 rounded-xl text-sm font-semibold text-slate-700 hover:bg-indigo-50 hover:text-indigo-600">Minigames</a>
+        </div>
 
         <button (click)="logout()"
            class="flex flex-col items-center justify-center flex-1 h-full text-slate-400 hover:text-rose-500 transition-all cursor-pointer">
@@ -82,6 +87,15 @@ export class BottomNavComponent implements OnInit {
 
   profile: UserProfile | null = null;
   xpProgress = 0;
+  moreOpen = false;
+
+  get moreActive(): boolean {
+    return this.router.isActive('/phrase-lab', false) || this.router.isActive('/minigames', false);
+  }
+
+  toggleMore(): void {
+    this.moreOpen = !this.moreOpen;
+  }
 
   readonly RANK_THRESHOLDS = [0, 100, 300, 700, 1500, 3000];
 
