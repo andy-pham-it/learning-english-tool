@@ -10,5 +10,18 @@
     "http://localhost:4200/*"
   ],
   "background": { "service_worker": "background.js" },
-  "action": { "default_popup": "index.html", "default_title": "ProEnglish Dictionary" }
+  "action": { "default_popup": "index.html", "default_title": "ProEnglish Dictionary" },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"]
+    },
+    {
+      "matches": [
+        "https://learning-english-tools.vercel.app/*",
+        "http://localhost:4200/*"
+      ],
+      "js": ["webapp-bridge.js"]
+    }
+  ]
 }

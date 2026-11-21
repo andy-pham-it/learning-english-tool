@@ -10,6 +10,7 @@ export default defineConfig({
         index: resolve(__dirname, 'index.html'),
         background: resolve(__dirname, 'src/background.ts'),
         content: resolve(__dirname, 'src/content.ts'),
+        'webapp-bridge': resolve(__dirname, 'src/webapp-bridge.ts'),
       },
       output: {
         entryFileNames: '[name].js',
