@@ -7,7 +7,6 @@ const CHUNKS_KEY = 'phrase_lab_chunks';
 const CHUNKS_TS = 'phrase_lab_chunks_ts';
 const TEMPLATES_KEY = 'phrase_lab_templates';
 const TEMPLATES_TS = 'phrase_lab_templates_ts';
-const TTL_MS = 24 * 60 * 60 * 1000;
 
 @Injectable({ providedIn: 'root' })
 export class PhraseContentService {
@@ -65,13 +64,8 @@ export class PhraseContentService {
     tsKey: string,
     sink: (v: T[]) => void
   ): Promise<T[]> {
-    const freshCache = this.readCache<T>(key);
-    const ts = Number(localStorage.getItem(tsKey) ?? 0);
-    if (freshCache && Date.now() - ts <= TTL_MS) {
-      this.offline.set(false);
-      sink(freshCache);
-      return freshCache;
-    }
+    // Always refresh from the API. localStorage is only an offline fallback:
+    // a cached empty list must never mask content that has since been seeded.
     try {
       const res = await firstValueFrom(this.http.get<any>(this.urlFor(name)));
       const data = this.extract<T>(name, res);
