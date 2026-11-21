@@ -10,7 +10,7 @@ import { BottomNavComponent } from '../bottom-nav/bottom-nav.component';
   template: `
     <div class="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans overflow-hidden">
       <!-- Main Content Area -->
-      <main class="flex-1 overflow-y-auto relative isolate">
+      <main class="flex-1 overflow-y-auto relative isolate pb-32">
         <router-outlet></router-outlet>
       </main>
       
