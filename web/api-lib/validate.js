@@ -14,6 +14,20 @@ export function sanitizeWord(raw) {
   return word;
 }
 
+// Translation input: 1-2000 chars, optional from/to restricted to en|vi.
+// Newlines are kept (unlike sanitizeWord); other control chars are stripped.
+export function sanitizeTranslateInput(raw) {
+  if (!raw || typeof raw !== 'object' || typeof raw.text !== 'string') return { ok: false };
+  const text = raw.text.replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '').trim();
+  if (text.length < 1 || text.length > 2000) return { ok: false };
+  const LANGS = new Set(['en', 'vi']);
+  const from = raw.from === undefined || raw.from === null ? undefined : raw.from;
+  const to = raw.to === undefined || raw.to === null ? 'vi' : raw.to;
+  if (from !== undefined && (typeof from !== 'string' || !LANGS.has(from))) return { ok: false };
+  if (typeof to !== 'string' || !LANGS.has(to)) return { ok: false };
+  return { ok: true, text, from, to };
+}
+
 export function validateChatMessages(raw) {
   if (!Array.isArray(raw)) return { ok: false, error: 'messages must be an array' };
   if (raw.length < 1 || raw.length > 100) {
