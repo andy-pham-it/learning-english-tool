@@ -18,6 +18,7 @@ export class PhraseProgressService {
   readonly progress = signal<PhraseProgress | null>(null);
 
   private hubUserId: string | null = null;
+  private firebaseUid: string | null = null;
 
   constructor(
     private http: HttpClient,
@@ -33,13 +34,20 @@ export class PhraseProgressService {
     if (this.hubUserId) {
       this.authed.set(true);
       this.uid.set(this.hubUserId);
+    } else {
+      const firebaseUser = this.auth?.currentUser;
+      if (firebaseUser) {
+        this.firebaseUid = firebaseUser.uid;
+        this.authed.set(true);
+        this.uid.set(firebaseUser.uid);
+      }
     }
     this.progress.set(await this.read());
   }
 
   private emptyProgress(): PhraseProgress {
     return {
-      uid: this.hubUserId ?? 'local',
+      uid: this.hubUserId ?? this.firebaseUid ?? 'local',
       masteredChunks: {},
       masteredTemplates: {},
       reviews: {},
@@ -69,7 +77,7 @@ export class PhraseProgressService {
   }
 
   private async read(): Promise<PhraseProgress> {
-    if (this.hubUserId) {
+    if (this.hubUserId || this.firebaseUid) {
       const headers = await this.authedHeaders();
       const res = await firstValueFrom(this.http.get<{ progress: PhraseProgress }>(`/api/phrase-progress`, { headers }));
       let p: PhraseProgress;
@@ -93,7 +101,7 @@ export class PhraseProgressService {
   }
 
   private async write(p: PhraseProgress): Promise<void> {
-    if (this.hubUserId) {
+    if (this.hubUserId || this.firebaseUid) {
       const headers = await this.authedHeaders();
       await firstValueFrom(this.http.put('/api/phrase-progress', { progress: p }, { headers }));
     } else {

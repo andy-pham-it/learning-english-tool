@@ -7,6 +7,7 @@ import { HubApiTokenService } from '../../../core/services/hub-api-token.service
 import { UserProfileService } from '../../../core/services/user-profile.service';
 import { PhraseChunk } from '../models/phrase.model';
 import { startOfDay } from './sm2.util';
+import { Auth } from '@angular/fire/auth';
 
 describe('PhraseProgressService', () => {
   let service: PhraseProgressService;
@@ -14,11 +15,13 @@ describe('PhraseProgressService', () => {
   const hubAuth = jasmine.createSpyObj('HubAuthService', ['requestUserInfo']);
   const hubApiToken = jasmine.createSpyObj('HubApiTokenService', ['getToken']);
   const userProfile = jasmine.createSpyObj('UserProfileService', ['addXP', 'recordActivity']);
+  const firebaseAuth: { currentUser: any } = { currentUser: null };
 
   const tick = () => new Promise((r) => setTimeout(r, 0));
 
   beforeEach(() => {
     localStorage.clear();
+    firebaseAuth.currentUser = null;
     hubAuth.requestUserInfo.and.returnValue(Promise.resolve(null));
     hubApiToken.getToken.and.returnValue(Promise.resolve('tok'));
     userProfile.addXP.and.returnValue(Promise.resolve());
@@ -30,6 +33,7 @@ describe('PhraseProgressService', () => {
         { provide: HubAuthService, useValue: hubAuth },
         { provide: HubApiTokenService, useValue: hubApiToken },
         { provide: UserProfileService, useValue: userProfile },
+        { provide: Auth, useValue: firebaseAuth },
         provideHttpClient(),
         provideHttpClientTesting(),
       ],
@@ -51,6 +55,26 @@ describe('PhraseProgressService', () => {
     expect(service.authed()).toBeFalse();
     await service.markChunkLearned('c1');
     expect(JSON.parse(localStorage.getItem('phrase_lab_progress')!).masteredChunks.c1.status).toBe('learning');
+  });
+
+  it('syncs progress through the API for a standalone Firebase user', async () => {
+    firebaseAuth.currentUser = { uid: 'fb-uid', getIdToken: () => Promise.resolve('fb-token') };
+    hubAuth.requestUserInfo.and.returnValue(Promise.resolve(null));
+    const initPromise = service.init();
+    await tick();
+    httpMock.expectOne('/api/phrase-progress').flush({ progress: emptyCloud('fb-uid') });
+    await initPromise;
+    expect(service.authed()).toBeTrue();
+    expect(service.uid()).toBe('fb-uid');
+
+    const writePromise = service.markChunkLearned('c1');
+    await tick();
+    const req = httpMock.expectOne('/api/phrase-progress');
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.headers.get('Authorization')).toBe('Bearer fb-token');
+    expect(req.request.body.progress.uid).toBe('fb-uid');
+    req.flush({ ok: true });
+    await writePromise;
   });
 
   it('writes to API when authenticated', async () => {
