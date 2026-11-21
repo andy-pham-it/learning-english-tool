@@ -28,3 +28,26 @@ test('mountInline anchors a closeable card below the selection and fills it with
   assert.equal(doc.querySelector('.pe-inline'), null, 'close should remove the card');
   assert.equal(states.length, 1);
 });
+
+test('mountInline clamps the card inside the viewport when anchored near the bottom-right', async () => {
+  const dom = new JSDOM('<body><p>paragraph</p></body>');
+  const doc = dom.window.document;
+  // JSDOM defaults to 1024x768. Anchor near the corner, like a paragraph
+  // selected at the bottom of the page.
+  const anchor = { x: 1000, y: 750 };
+
+  await mountInline(doc, anchor, 'paragraph', async (text) => ({
+    source: text,
+    result: { translation: 'đoạn văn' },
+    signedIn: false,
+    mode: 'translate',
+  }));
+
+  const card = doc.querySelector('.pe-inline') as HTMLElement;
+  assert.ok(card);
+  const left = parseInt(card.style.left, 10);
+  const top = parseInt(card.style.top, 10);
+  assert.ok(left + 340 <= dom.window.innerWidth, `left ${left} + 340 exceeds viewport`);
+  assert.ok(top + 260 <= dom.window.innerHeight, `top ${top} + 260 exceeds viewport`);
+  assert.ok(left >= 0 && top >= 0, 'card should stay in positive coordinates');
+});
