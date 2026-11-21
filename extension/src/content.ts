@@ -1,5 +1,7 @@
 // Injected into every page. Shows a small floating "Dịch" button next to a text
-// selection; clicking it asks the background to open the action popup with the text.
+// selection; clicking it mounts a Google-Translate-style inline card on the page.
+
+import { mountInline } from './inline';
 
 const BUTTON_ID = 'proenglish-selection-button';
 
@@ -29,7 +31,7 @@ function showButton(text: string, x: number, y: number): void {
   });
   btn.addEventListener('mousedown', (event) => {
     event.preventDefault();
-    void chrome.runtime.sendMessage({ type: 'openPanel', text });
+    void mountInline(document, { x, y }, text);
     removeButton();
   });
   document.body.appendChild(btn);
@@ -47,5 +49,14 @@ document.addEventListener('mouseup', (event: MouseEvent) => {
 
 document.addEventListener('mousedown', (event: MouseEvent) => {
   const target = event.target as HTMLElement | null;
-  if (target?.id !== BUTTON_ID) removeButton();
+  if (target?.id !== BUTTON_ID && !target?.closest?.('.pe-inline')) removeButton();
+});
+
+// Context-menu path: background forwards the selection here so it renders inline too.
+chrome.runtime.onMessage.addListener((message: { type?: string; text?: string }) => {
+  if (message?.type === 'showInline' && typeof message.text === 'string' && message.text.trim()) {
+    const selection = window.getSelection();
+    const range = selection?.rangeCount ? selection.getRangeAt(0).getBoundingClientRect() : null;
+    void mountInline(document, { x: range?.right ?? 120, y: range?.bottom ?? 120 }, message.text.trim());
+  }
 });

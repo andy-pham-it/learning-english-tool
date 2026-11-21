@@ -28,6 +28,25 @@ body {
   backdrop-filter: blur(12px);
 }
 
+.pe-inline {
+  width: 340px;
+  max-width: calc(100vw - 24px);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 12px 40px rgba(0,0,0,.28);
+  font-family: system-ui, -apple-system, sans-serif;
+}
+.pe-inline-bar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 6px 10px; background: #0f172a; color: #fff;
+  font-size: 12px; font-weight: 600;
+}
+.pe-inline-bar button {
+  background: transparent; border: none; color: #fff;
+  font-size: 18px; line-height: 1; cursor: pointer; padding: 0 4px;
+}
+.pe-inline .pe-panel { border-radius: 0; box-shadow: none; }
+
 .pe-panel { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
 .pe-header { font-size: 13px; font-weight: 700; color: var(--pe-muted); }
 .pe-tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--pe-border); padding-bottom: 6px; }
