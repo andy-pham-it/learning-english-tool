@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "ProEnglish Dictionary",
+  "version": "0.1.0",
+  "description": "Dịch và tra cứu từ/câu/đoạn văn ngay trong trình duyệt, đồng bộ với ProEnglish.",
+  "permissions": ["contextMenus", "storage", "activeTab", "scripting"],
+  "host_permissions": [
+    "<all_urls>",
+    "https://learning-english-tools.vercel.app/*",
+    "http://localhost:4200/*"
+  ],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_popup": "index.html", "default_title": "ProEnglish Dictionary" }
+}
