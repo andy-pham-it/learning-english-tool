@@ -1,3 +1,5 @@
+import { API_BASE } from './api';
+
 const STORE_KEY = 'proenglishToken';
 const FRESH_MS = 50 * 60 * 1000;
 const BRIDGE_REQUEST = 'proenglish:requestToken';
@@ -21,10 +23,14 @@ export async function getToken(): Promise<string | null> {
   return null;
 }
 
-/** Ask the active web-app tab to run the same-origin postMessage handshake. */
+/** Ask a web-app tab (prefer active) to run the same-origin postMessage handshake. */
 async function requestTokenFromWebApp(): Promise<string | null> {
   try {
-    const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    const tabs = await chrome.tabs.query({
+      url: [`${API_BASE}/*`, 'http://localhost:4200/*'],
+    });
+    const candidates = tabs.filter((t) => t.id != null);
+    const tab = candidates.find((t) => t.active) ?? candidates[0];
     if (!tab?.id) return null;
     const response = await chrome.tabs.sendMessage(tab.id, { type: BRIDGE_REQUEST }) as
       | { token?: string | null }

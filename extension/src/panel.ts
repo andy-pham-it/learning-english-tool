@@ -86,12 +86,36 @@ function formatResult(result: Record<string, unknown>, mode: DictMode): string {
     const t = result['translation'];
     return typeof t === 'string' ? t : '';
   }
-  const vi = result['vietnamese'];
+  const lines: string[] = [];
   const phonetic = result['phonetic'];
-  const parts: string[] = [];
-  if (typeof vi === 'string' && vi) parts.push(vi);
-  if (typeof phonetic === 'string' && phonetic) parts.push(phonetic);
-  return parts.join('  ·  ');
+  if (typeof phonetic === 'string' && phonetic) lines.push(phonetic);
+
+  const entries = result['entries'];
+  if (Array.isArray(entries)) {
+    for (const entry of entries) {
+      if (!entry || typeof entry !== 'object') continue;
+      const e = entry as Record<string, unknown>;
+      if (typeof e['partOfSpeech'] === 'string' && e['partOfSpeech']) lines.push(e['partOfSpeech']);
+      const defs = e['definitions'];
+      if (Array.isArray(defs)) {
+        for (const d of defs) {
+          if (!d || typeof d !== 'object') continue;
+          const def = d as Record<string, unknown>;
+          if (typeof def['en'] === 'string' && def['en']) lines.push(def['en']);
+          if (typeof def['vi'] === 'string' && def['vi']) lines.push(def['vi']);
+          if (typeof def['example'] === 'string' && def['example']) lines.push(`“${def['example']}”`);
+          if (typeof def['exampleVi'] === 'string' && def['exampleVi']) lines.push(def['exampleVi']);
+        }
+      }
+      for (const key of ['synonyms', 'antonyms'] as const) {
+        const list = e[key];
+        if (Array.isArray(list) && list.length) lines.push(`${key}: ${list.join(', ')}`);
+      }
+    }
+  }
+  const collocations = result['collocations'];
+  if (Array.isArray(collocations) && collocations.length) lines.push(`collocations: ${collocations.join(', ')}`);
+  return lines.join('\n') || '';
 }
 
 /** Entry point for the action popup: load the pending selection, resolve auth, render. */
@@ -99,8 +123,14 @@ export async function load(): Promise<void> {
   const app = document.getElementById('app');
   if (!app) return;
 
-  const pending = await chrome.storage.session.get('proenglishPending');
-  const text = String(pending?.['proenglishPending']?.text ?? '').trim();
+  let text = '';
+  try {
+    const pending = await chrome.storage.session.get('proenglishPending');
+    text = String(pending?.['proenglishPending']?.text ?? '').trim();
+  } catch { /* storage unavailable — fall through to URL param */ }
+  if (!text && typeof location !== 'undefined') {
+    text = new URLSearchParams(location.search).get('text')?.trim() ?? '';
+  }
   if (!text) {
     renderPanel(app, { source: '', result: {}, signedIn: false, mode: 'translate' });
     return;

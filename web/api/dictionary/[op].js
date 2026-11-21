@@ -126,10 +126,13 @@ export async function translate(req, res, _user, _db) {
     let translation = parts.map((p) => p.text).join('').trim();
     // Some Gemini outputs wrap the answer in JSON; unwrap a `translation` field.
     if (translation.startsWith('{')) {
+      let parsedJson;
       try {
-        const parsedJson = JSON.parse(translation);
-        if (typeof parsedJson.translation === 'string') translation = parsedJson.translation;
-      } catch { /* keep raw text */ }
+        parsedJson = JSON.parse(translation);
+      } catch {
+        return nodeJson(res, 502, { error: 'Upstream service returned an invalid response.' });
+      }
+      if (typeof parsedJson.translation === 'string') translation = parsedJson.translation;
     }
     if (!translation) return nodeJson(res, 502, { error: 'Upstream service returned no data.' });
     if (translation.startsWith('"') && translation.endsWith('"')) {
