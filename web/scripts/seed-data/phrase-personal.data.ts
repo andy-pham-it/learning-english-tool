@@ -854,4 +854,20 @@ export const PERSONAL_CHUNKS: PhraseChunk[] = [
       { en: 'We had no spare capacity, which makes it crucial to stop over-committing.', vi: 'Chúng tôi không còn năng lực dự phòng, nên việc dừng cam kết quá mức là then chốt.' },
     ],
   },
+  {
+    id: 'andy-colloc-b2-13',
+    domain: 'it',
+    context: 'meeting',
+    level: 'B2',
+    english: 'come into play',
+    vietnamese: 'phát huy tác vụ, bắt đầu được dùng đến',
+    phonetic: '/kʌm ˈɪntə pleɪ/',
+    usage: 'Dùng khi một giải pháp/quy trình chỉ thực sự có tác dụng trong một tình huống cụ thể. Thường đi với "that is where / this is when ... comes into play".',
+    role: 'filler',
+    examples: [
+      { en: 'That is where idempotency keys come into play — retries must not double-charge.', vi: 'Đó là lúc khóa idempotency phát huy tác dụng — retry không được trừ tiền hai lần.' },
+      { en: 'Provider fallback comes into play when one vendor goes down.', vi: 'Đổi provider bắt đầu được dùng đến khi một nhà cung cấp ngừng hoạt động.' },
+      { en: 'The config drift check comes into play only after deployment.', vi: 'Kiểm tra trôi cấu hình chỉ phát huy tác dụng sau khi triển khai.' },
+    ],
+  },
 ];
