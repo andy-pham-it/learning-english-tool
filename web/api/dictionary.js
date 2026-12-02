@@ -1,13 +1,19 @@
 import { authenticate } from '../api-lib/auth.js';
 import { checkRateLimit } from '../api-lib/rate-limit.js';
 import { sanitizeWord } from '../api-lib/validate.js';
-import { nodeJson, handleOptions } from '../api-lib/http.js';
+import { nodeJson } from '../api-lib/http.js';
 import { getDb } from '../api-lib/mongo.js';
 
 export const maxDuration = 60;
 
 export default async function handler(req, res) {
-  if (handleOptions(req, res)) return;
+  // Handle CORS preflight
+  if (req.method === 'OPTIONS') {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization');
+    return res.status(204).end();
+  }
   if (req.method !== 'POST') {
     return nodeJson(res, 405, { error: 'Method Not Allowed' });
   }
