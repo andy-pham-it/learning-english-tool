@@ -1,11 +1,13 @@
 import { authenticate } from '../api-lib/auth.js';
 import { checkRateLimit } from '../api-lib/rate-limit.js';
 import { sanitizeWord } from '../api-lib/validate.js';
-import { nodeJson } from '../api-lib/http.js';
+import { nodeJson, handleOptions } from '../api-lib/http.js';
+import { getDb } from '../api-lib/mongo.js';
 
 export const maxDuration = 60;
 
 export default async function handler(req, res) {
+  if (handleOptions(req, res)) return;
   if (req.method !== 'POST') {
     return nodeJson(res, 405, { error: 'Method Not Allowed' });
   }
@@ -38,6 +40,14 @@ export default async function handler(req, res) {
     const cleanWord = sanitizeWord(word);
     if (!cleanWord) {
       return nodeJson(res, 400, { error: 'word must be a string of 1-100 characters' });
+    }
+
+    // 4. Check shared dictionary_cache first (global cache)
+    const db = await getDb();
+    const cachedDoc = await db.collection('dictionary_cache').findOne({ _id: cleanWord });
+    if (cachedDoc) {
+      const { _id, timestamp, ...cachedResult } = cachedDoc;
+      return nodeJson(res, 200, cachedResult);
     }
 
     const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent?key=${apiKey}`;
@@ -111,6 +121,19 @@ Return ONLY the raw JSON object.`;
 
     try {
       const parsed = JSON.parse(resultText);
+
+      // 5. Save to shared dictionary_cache for future requests
+      try {
+        await db.collection('dictionary_cache').replaceOne(
+          { _id: cleanWord },
+          { _id: cleanWord, word: cleanWord, ...parsed, timestamp: new Date() },
+          { upsert: true }
+        );
+      } catch (cacheError) {
+        console.error('Failed to save to dictionary_cache:', cacheError.message);
+        // Non-blocking: continue even if cache write fails
+      }
+
       return nodeJson(res, 200, parsed);
     } catch (parseError) {
       console.error('Gemini returned invalid JSON (dictionary):', parseError.message);
