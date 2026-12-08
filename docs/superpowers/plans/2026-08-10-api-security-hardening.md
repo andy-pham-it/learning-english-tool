@@ -13,7 +13,7 @@
 - Commands run inside `web/` unless noted. Repo root has NO package.json today — one is created for husky.
 - `jose` must be added to `web/package.json` `dependencies` (works on Node 18+ AND Edge via WebCrypto — `firebase-admin` does NOT work on Edge, which is why we cannot use it in chat.js/tts.js).
 - Firebase projectId `learning-english-tool`; ID-token issuer `https://securetoken.google.com/learning-english-tool`; audience = projectId; algorithm RS256.
-- Public Firebase web API key `AIzaSyD42z5IasZJwHDidl4pbgzv6vIzA3d2JdA` (in `web/src/environments/environment.ts`) is NOT a secret — the pre-commit hook must allowlist it.
+- Public Firebase web API key is injected at build time via `FIREBASE_API_KEY` into the gitignored `web/src/environments/environment.generated.ts`; it must not appear in tracked source or docs.
 - Never log API keys, full Gemini URLs, or raw prompt text. `console.error` allowed for diagnostics only.
 - All client-facing errors are generic; success payloads/shapes must NOT change (`dictionary` → raw JSON object, `chat` → `{reply}`, `tts` → `{audio}`).
 - Gemini prompts/behavior must remain byte-identical in content (only validation/auth/error paths change).
@@ -1139,8 +1139,8 @@ if git diff --cached --name-only --diff-filter=ACM | grep -qE "$SECRET_PATTERNS"
   exit 1
 fi
 
-# 2) Content scan over staged text (allowlist the project's public Firebase web key)
-STAGED_MATCHES=$(git grep --cached -nE "$SECRET_PATTERNS" -- . 2>/dev/null | grep -v 'AIzaSyD42z5IasZJwHDidl4pbgzv6vIzA3d2JdA' || true)
+# 2) Content scan over staged text (no key allowlist — keys are injected at build time)
+STAGED_MATCHES=$(git grep --cached -nE "$SECRET_PATTERNS" -- . 2>/dev/null || true)
 if [ -n "$STAGED_MATCHES" ]; then
   echo "✖ SECRET BLOCKED: staged content matches a sensitive pattern:" >&2
   printf '%s\n' "$STAGED_MATCHES" >&2

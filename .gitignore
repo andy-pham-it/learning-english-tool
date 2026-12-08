@@ -125,3 +125,6 @@ out/
 # Firebase service account keys (SECRET)
 *firebase-adminsdk*.json
 learning-english-tool-sa.json
+
+# Generated at build from FIREBASE_API_KEY — contains a key at build time, never commit
+web/src/environments/environment.generated.ts

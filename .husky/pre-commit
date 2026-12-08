@@ -1,0 +1,22 @@
+#!/bin/sh
+# Husky v9+ sources hooks itself; no bootstrap lines needed.
+# Check staged file basenames against sensitive-file patterns.
+tmp_file=$(mktemp)
+git diff --cached --name-only -z | tr '\0' '\n' > "$tmp_file"
+found=0
+while IFS= read -r file; do
+    [ -z "$file" ] && continue
+    base=$(basename "$file")
+    case "$base" in
+        *-sa.json|*firebase-adminsdk*.json|*.pem|*.key|.env|.env.*|serviceAccount*.json)
+            echo "Error: Attempting to commit sensitive file: $file" >&2
+            found=1
+            ;;
+    esac
+done < "$tmp_file"
+rm -f "$tmp_file"
+
+if [ "$found" -eq 1 ]; then
+    echo "Commit blocked. Please remove sensitive files from the commit." >&2
+    exit 1
+fi

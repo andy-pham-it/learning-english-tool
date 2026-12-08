@@ -2,9 +2,13 @@
 
 This project was generated with [Angular CLI](https://github.com/angular/angular-cli) version 18.2.21.
 
+## Environment variables
+
+Firebase's web API key is not stored in source. Set `FIREBASE_API_KEY` in Vercel, or in `web/.env.local` for local work. `prebuild` / `prestart` run `scripts/generate-environment.mjs`, which writes the gitignored `src/environments/environment.generated.ts`. Angular replaces `environment.ts` with that generated file in both production and development builds. If the variable is missing, the build uses `INSERT_YOUR_KEY_HERE` and Firebase auth will not work.
+
 ## Development server
 
-Run `ng serve` for a dev server. Navigate to `http://localhost:4200/`. The application will automatically reload if you change any of the source files.
+Run `npm start` for a dev server. Navigate to `http://localhost:4200/`. The application will automatically reload if you change any of the source files.
 
 ## Code scaffolding
 
